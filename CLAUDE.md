@@ -767,6 +767,99 @@ le tableau, à deux fonctions de là, dans la seule forme qu'on ne pense pas à
 relire. Vérifié après correction : la balise injectée s'affiche en toutes
 lettres, une seule image dans le document, et la photo en base64 intacte.
 
+### « À la livraison » ne met rien en caisse avant la livraison
+
+Demandé le 2026-12-10 : « il faut une option de valider l'encaissement après
+la livraison, des fois la commande peut être annulée aussi avant de le
+compter en caisse ».
+
+**Le modèle savait déjà le faire ; c'est la saisie qui mentait.** Une vente
+dont l'argent n'est pas entré, c'est `acompte = 0` et `restant = montant` —
+la caisse se calcule sur `acompte − paye_par_compte`, donc elle ne compte
+rien. Rien à inventer de ce côté.
+
+Le défaut était en amont. Le champ Acompte promet « Laisser vide = soldé », et
+`_enregistrerVente()` convertissait **même un « 0 » saisi exprès** en total :
+
+```js
+if(!acompteRaw || acompteRaw === '0') acompte = montant;
+```
+
+Il n'existait donc **aucune façon, depuis cet écran, d'enregistrer une
+commande dont l'argent n'est pas encore entré**. Mesuré le 2026-12-10 : une
+vente « à la livraison », 50 000 F, enregistrée soldée — de l'argent compté
+dans le tiroir pour un bijou qui n'était peut-être pas parti.
+
+Depuis la migration 046 :
+
+- **`enregistrer_vente()` REFUSE un acompte sur ce moyen de paiement.** On ne
+  le remet pas à zéro en silence : une vendeuse qui a vraiment encaissé
+  quelque chose doit le dire avec le moyen de paiement reçu, sinon la facture
+  ne raconte pas ce qui s'est passé. Même raisonnement que le poids refusé en
+  mode « articles » (§ 6 ter).
+- **La contrainte est dans la fonction, pas sur la table.** Un `check` sur
+  `ventes` aurait refusé l'historique — c'est ce que la 043 avait rencontré
+  avec `stock_ref`. La vente de 50 000 F n'est pas touchée : c'est à un humain
+  de dire si elle a été livrée et payée.
+- **L'écran dit la même chose que le serveur, au même endroit.** Le champ
+  Acompte se vide et devient inerte, son libellé passe à « aucun à la
+  livraison », et le Restant dû affiche le total au lieu de « Soldé ✓ ».
+  Mesuré : 50 000 F affichés, pas « Soldé ».
+
+**L'encaissement n'a demandé AUCUNE fonction nouvelle.**
+`enregistrer_paiement_vente()` faisait déjà exactement cela — rôle,
+organisation, refus d'une vente annulée, refus au-delà du restant dû, clé de
+geste — et elle accepte `p_paiement`, donc **« à la livraison » est remplacé
+par le moyen réellement encaissé** au moment où l'argent entre. En écrire une
+seconde aurait été « une table, trois fonctions d'écriture » (§ 2). Le bouton
+dit « ✓ Encaisser la livraison » et la fenêtre est déjà pré-remplie du
+restant.
+
+**Ce qui manquait vraiment en SQL, c'est l'annulation.** Annuler est un
+`update` sur `ventes`, et `ventes_upd` est réservée à `proprietaire` et
+`admin`. Or une commande qui n'a rien encaissé n'a bougé aucune caisse : la
+défaire est un geste de comptoir. D'où `annuler_commande_non_encaissee()`,
+**et pas un élargissement de la policy** — ouvrir l'UPDATE aurait aussi ouvert
+le montant et la cliente, c'est la même ligne en base.
+
+Son seul verrou est `acompte = 0`, et il suffit. Dès qu'un franc est entré,
+l'annulation passe par « ⟲ Rembourser », qui crée le décaissement — réservé à
+l'administratrice, parce qu'il fait **sortir** de l'argent.
+
+**La clé de geste y est quand même**, alors que le contrôle « déjà annulée »
+semble la rendre inutile : ce contrôle ne rattrape que le rejeu *séquentiel*.
+Deux clics simultanés verraient tous deux `annulee = false` avant que le
+premier ne valide. Le contrôle d'état renvoie « déjà annulée » au second clic
+d'une personne pressée — ce n'est pas une erreur, et le verrou du navigateur
+l'intercepte avant.
+
+Contre-épreuves, sous l'identité d'une vendeuse, en transactions annulées :
+acompte sur « à la livraison » **refusé** ; acompte 0 **passe** avec
+`restant = 50 000` ; la vendeuse annule une commande non encaissée ; elle est
+**refusée** sur une vente portant 10 000 F ; l'encaissement à la livraison
+pose `acompte = 40 000`, `restant = 0` et **`paiement = wave`**.
+
+⚠ **Ce qui n'est PAS fait : rendre l'article au stock.** Annuler une vente n'a
+jamais restitué le stock ici (`restituerStock()` n'a aucun appelant, vérifié
+le 2026-11-12). Le faire dans ce seul chemin aurait créé deux annulations
+différentes. À traiter pour les deux à la fois.
+
+### Le journal des commandes était le quatrième maillon oublié de l'échappement
+
+Trouvé le 2026-12-10 en ajoutant ces boutons. `renderBijouxArr()` n'est ni un
+tableau ni une carte de `carteListe()` — c'est une liste à elle, écrite à la
+main, et elle injectait `v.client`, `v.description` et `v.numFacture` **bruts**
+dans `innerHTML`, et `v.id` dans un `onclick` sans `escJs()`.
+
+C'est le même défaut que les reprises le 2026-11-13, à un écran de là, dans la
+forme qu'on ne pense pas à relire parce qu'elle ne ressemble ni à l'une ni à
+l'autre des deux vues. Vérifié après correction : une cliente nommée
+`<img src=x onerror=…>` donne **zéro image** dans le document et s'affiche en
+toutes lettres.
+
+**Le gabarit protège la carte ; tout le reste s'écrit à la main.** En relire
+un avant de le modifier — y compris ce qui n'est « qu'une liste ».
+
 ### `fmtDate()` n'accepte qu'une date seule
 
 Elle concatène `'T00:00:00'` — ce qui fixe la date à minuit **local**, sans

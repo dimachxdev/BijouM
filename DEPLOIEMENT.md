@@ -611,6 +611,38 @@ compte ici, comme pour le QR.
 
 ---
 
+### c octodecies. L’encaissement à la livraison
+
+**La migration 046 est DÉJÀ APPLIQUÉE** (2026-12-10) et ses contre-épreuves
+sont passées sous l’identité d’une vendeuse, en transactions annulées. Ce
+qui suit se vérifie dans l’application une fois déployée :
+
+1. **Nouvelle vente**, moyen de paiement **À la livraison** : le champ
+   Acompte doit se vider et devenir inerte, et le **Restant dû afficher le
+   total**, jamais « Soldé ✓ ». Enregistrer.
+2. Vérifier que le **solde de caisse n’a pas bougé** — c’est tout l’objet
+   du changement.
+3. **Arrhes & Commandes** : la commande porte la pastille **À livrer**, avec
+   « ✓ Encaisser la livraison » et « ✕ Annuler la commande ». **Se
+   connecter avec un compte vendeur** pour vérifier qu’elle les voit.
+4. Encaisser en **espèces** : la caisse monte du montant, et la vente porte
+   désormais « Espèces » — **imprimer la facture** pour le confirmer.
+5. Sur une autre commande à la livraison, **✕ Annuler** : aucune ligne ne
+   doit apparaître dans les décaissements, et la caisse ne bouge pas.
+6. Sur une vente portant déjà un acompte, vérifier que le bouton Annuler
+   **n’apparaît pas**, et que seule l’administratrice voit « ⟲ Rembourser ».
+
+> ⚠ **Une vente ancienne reste à trancher** : `V-…`, 50 000 F, enregistrée
+> « à la livraison » **et soldée** avant cette correction. Si le bijou n’a
+> pas été livré et payé, ces 50 000 F gonflent la caisse. La 046 ne l’a pas
+> touchée exprès — c’est une décision humaine, pas une migration.
+
+> ⚠ **Annuler ne rend pas l’article au stock.** Vrai de toutes les
+> annulations, pas seulement de celle-ci. À corriger à la main.
+
+---
+
+
 ## 5. Ce qui reste ouvert ensuite
 
 - **Le test des deux clientes homonymes** — le seul qui démontre la

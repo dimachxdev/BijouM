@@ -34,6 +34,9 @@ Trois choses à retenir, et tout le reste en découle :
 | Vente réglée sur le compte épargne | tous | **rien** — l'argent est entré au dépôt |
 | Vente mixte (épargne + espèces) | tous | **+ la part en espèces** |
 | Vente épargne **avec restant dû** | tous | **+ ce qui est versé ce jour** |
+| Commande **à la livraison** | tous | **rien** — l’argent entre à la livraison |
+| **✓ Encaisser la livraison** | **tous** | **+ le montant encaissé** |
+| **✕ Annuler la commande** (rien encaissé) | **tous** | **rien** — aucun franc n’était entré |
 | **+ Paiement** (encaisser le restant) | **tous** | **+ montant versé** |
 | Modifier une vente | proprio, admin | recalculée |
 | **⟲ Rembourser** (annuler) | proprio, admin | **− montant rendu** |
@@ -49,6 +52,32 @@ Mais **modifier** une vente — changer le montant, la cliente, la description �
 reste réservé aux administrateurs. C'est la même ligne en base : sans une
 fonction serveur dédiée (`enregistrer_paiement_vente`), ouvrir l'un
 reviendrait à ouvrir l'autre.
+
+### Une commande « à la livraison » n’entre pas en caisse
+
+C’est le seul moyen de paiement qui veut dire **« rien pour l’instant »**.
+La commande part avec un acompte de zéro et le total en restant dû : elle
+apparaît dans **Arrhes & Commandes** avec la pastille **À livrer**, et la
+caisse ne bouge pas d’un franc.
+
+Deux gestes la referment, et ils sont ouverts à toute l’équipe :
+
+- **✓ Encaisser la livraison** — la fenêtre s’ouvre pré-remplie du total.
+  Choisir le moyen **réellement reçu** : il remplace « à la livraison » sur
+  la vente, donc sur la facture. C’est là, et seulement là, que l’argent
+  entre en caisse.
+- **✕ Annuler la commande** — pour une commande qui ne se fera pas. Rien
+  n’était entré, donc rien ne sort : **aucun décaissement n’est créé**.
+  C’est toute la différence avec « ⟲ Rembourser ».
+
+Dès qu’un franc a été encaissé, le bouton Annuler disparaît : l’annulation
+passe par **⟲ Rembourser**, qui fait sortir l’argent et reste réservé à
+l’administratrice.
+
+⚠ **L’article n’est pas rendu au stock** par une annulation. C’est vrai de
+toutes les annulations dans ce projet, pas seulement de celle-ci — à
+corriger à la main en attendant.
+
 
 ### Payer avec l'épargne et laisser le bijou en commande
 

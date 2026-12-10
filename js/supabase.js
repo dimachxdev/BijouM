@@ -1184,6 +1184,36 @@ async function enregistrerPaiementVente(venteId, montant, date, paiement) {
 }
 
 /**
+ * Annule une commande sur laquelle RIEN n'a été encaissé.
+ *
+ * Ouvert à toute l'équipe, et c'est le point : une commande « à la
+ * livraison » qui ne se fera pas n'a pas bougé la caisse d'un franc, donc la
+ * défaire est un geste de comptoir. Dès qu'un acompte existe, le serveur
+ * refuse : l'annulation passe alors par le remboursement, qui fait sortir de
+ * l'argent et reste réservé à l'administratrice.
+ *
+ * `ventes_upd` n'a PAS été élargie pour cela : ouvrir l'UPDATE aurait aussi
+ * ouvert la modification du montant et de la cliente — c'est la même ligne
+ * en base. Une fonction, pas une permission (migration 046).
+ */
+async function annulerCommandeNonEncaissee(venteId, motif) {
+  return Verrou.requete('annulation', async function () {
+    var r = await fetch(SUPABASE_URL + '/rest/v1/rpc/annuler_commande_non_encaissee', {
+      method: 'POST', headers: H(),
+      body: JSON.stringify({
+        p_vente_id: venteId, p_motif: motif || null,
+        // Deux clics simultanés verraient tous deux `annulee = false` avant
+        // que le premier ne valide : le contrôle d'état ne rattrape que le
+        // rejeu séquentiel, la clé rattrape le reste.
+        p_cle: Verrou.cleCourante()
+      })
+    });
+    if (!r.ok) throw await _erreurRpc(r, 'Annulation refusée');
+    return r.json();
+  });
+}
+
+/**
  * Pose ou retire le code PIN d'accès au portail.
  * Le code est haché par PostgreSQL ; il n'est jamais stocké en clair, ni
  * renvoyé. Passer une chaîne vide retire l'accès au portail.

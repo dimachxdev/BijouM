@@ -20,7 +20,7 @@
  * qui « peut tout faire » alors que les droits sont restreints, c'est presque
  * toujours ça.
  */
-const APP_VERSION = '2026-12-10-saisie-mobile';
+const APP_VERSION = '2026-12-10-livraison';
 
 /**
  * Domaine de la vitrine publique, pour le QR imprime sur les factures.
@@ -2452,9 +2452,18 @@ function recalcTotalVente() {
 
   var a    = document.getElementById('v-acompte');
   var brut = ((a && a.value) || '').trim();
+  var paie = (document.getElementById('v-paiement') || {}).value;
   // Acompte vide = vente soldée, comme à la saisie : la même règle que
   // `_enregistrerVente()` applique avant d'envoyer.
-  var acompte = brut === '' ? total : (parseFloat(brut) || 0);
+  //
+  // SAUF À LA LIVRAISON, où rien n'entre : l'écran annonçait « Soldé ✓ »
+  // sur une commande qui n'avait pas reçu un franc. Les deux règles sont
+  // écrites au même endroit que l'envoi, pour qu'elles ne divergent pas —
+  // c'est ce divorce qui avait déjà fait annoncer l'inverse de ce qui
+  // partait en base (voir `calcRestant`).
+  var acompte = (paie === 'livraison') ? 0
+              : (brut === '')          ? total
+              : (parseFloat(brut) || 0);
   var reste   = Math.max(0, total - acompte);
 
   var el = document.getElementById('v-restant-disp');
@@ -2511,6 +2520,9 @@ function prepNouvelleVente(){
   var vRest=document.getElementById('v-restant-disp'); if(vRest) vRest.value='—';
   var vp=document.getElementById('v-paiement'); if(vp) vp.value='especes';
   rendrePaiementChoix();
+  // Le champ Acompte revient à son état normal : une fenêtre précédemment
+  // fermée sur « à la livraison » l'aurait sinon laissé inerte.
+  majChampAcompteLivraison('especes');
   var cb=document.getElementById('v-compte-bloc'); if(cb) cb.style.display='none';
 
   // On repart d'une facture d'un seul article : c'est le cas de loin le plus
@@ -2633,6 +2645,24 @@ async function _enregistrerVente(){
     // en silence, et la cle etait alors oubliee comme apres un succes — donc
     // un reessai aurait reecrit.
     return;
+  } else if (paiement === 'livraison') {
+    // « À LA LIVRAISON » VEUT DIRE QUE RIEN N’EST ENTRÉ.
+    //
+    // La règle « acompte vide = soldé », juste en dessous, faisait entrer le
+    // total dans la caisse LE JOUR DE LA COMMANDE — avant que le bijou ne
+    // parte, et même si la commande était annulée ensuite. Mesuré le
+    // 2026-12-10 : une vente dans ce cas, 50 000 F.
+    //
+    // Elle convertissait même un « 0 » saisi exprès en « soldé » : il n’y
+    // avait donc AUCUNE façon, depuis cet écran, d’enregistrer une commande
+    // dont l’argent n’est pas encore entré.
+    //
+    // L’argent entre à la livraison, par « + Paiement », qui passe par
+    // `enregistrer_paiement_vente()` et remplace alors « à la livraison » par
+    // le moyen de paiement réellement reçu. Le serveur refuse de toute façon
+    // un acompte sur ce moyen de paiement (migration 046) : ceci n’est que
+    // le confort d’affichage qui va avec.
+    acompte = 0;
   } else {
     // Si acompte non rempli (0 ou vide) → vente soldée directement
     const acompteEl = document.getElementById('v-acompte');
@@ -3739,6 +3769,10 @@ function renderBijouxArr(){
     const montant=v.montant||0;
     const pct=montant>0?Math.min(100,Math.round(acompte/montant*100)):0;
     const solde=restant===0;
+    // Une commande « à la livraison » n'a rien encaissé : elle se distingue
+    // d'un restant dû ordinaire, où la cliente a déjà versé quelque chose.
+    const livraison=(v.paiement==='livraison');
+    const rienEncaisse=(acompte===0);
     const caratLabel=v.carat?v.carat.replace(/-local|-importe/gi,'').toUpperCase():'';
     const typeLabel=v.typeBijou||'';
     const poidsTxt=(v.poids||0)>0?`${v.poids}g`:'';
@@ -3747,15 +3781,15 @@ function renderBijouxArr(){
       <div style="display:flex;align-items:flex-start;justify-content:space-between;gap:12px;margin-bottom:10px">
         <div style="flex:1;min-width:0">
           <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:4px">
-            <span style="font-weight:600;font-size:14px">${v.client||'—'}</span>
-            <span class="stock-badge ${solde?'stock-ok':'stock-low'}">${solde?'Soldé':'En cours'}</span>
-            <span class="ref-code">${v.numFacture||v.id}</span>
+            <span style="font-weight:600;font-size:14px">${esc(v.client||'—')}</span>
+            <span class="stock-badge ${solde?'stock-ok':'stock-low'}">${solde?'Soldé':(livraison?'À livrer':'En cours')}</span>
+            <span class="ref-code">${esc(v.numFacture||v.id)}</span>
           </div>
-          <div style="font-size:13px;color:var(--text-secondary);margin-bottom:2px">${v.description||'—'}</div>
+          <div style="font-size:13px;color:var(--text-secondary);margin-bottom:2px">${esc(v.description||'—')}</div>
           <div style="font-size:11px;color:var(--text-tertiary);display:flex;gap:10px;flex-wrap:wrap">
             <span>📅 ${fmtDate(v.date)}</span>
             ${caratLabel?`<span>${caratLabel}${poidsTxt?' · '+poidsTxt:''}</span>`:''}
-            ${v.paiement?`<span>💳 ${v.paiement}</span>`:''}
+            ${v.paiement?`<span>💳 ${esc(libellePaiement(v.paiement))}</span>`:''}
           </div>
         </div>
         <div style="text-align:right;flex-shrink:0">
@@ -3767,11 +3801,11 @@ function renderBijouxArr(){
       <div class="bar-track" style="height:6px;margin-bottom:10px"><div class="bar-fill" style="width:${pct}%"></div></div>
       <div style="display:flex;align-items:center;justify-content:space-between">
         <span style="font-size:11px;color:var(--text-tertiary)">${pct}% versé</span>
-        ${!solde&&isAdmin()?`<div style="display:flex;gap:8px">
-          <button class="btn small btn-primary" onclick="ouvrirFinalisation('${v.id}')">+ Paiement</button>
-          <button class="btn small" style="color:var(--danger-text);border-color:var(--danger-text)" onclick="ouvrirRemboursement('${v.id}')">⟲ Rembourser</button>
+        ${!solde?`<div style="display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end">
+          <button class="btn small btn-primary" onclick="ouvrirFinalisation('${escJs(v.id)}')">${livraison?'✓ Encaisser la livraison':'+ Paiement'}</button>
+          ${rienEncaisse?`<button class="btn small" style="color:var(--danger-text);border-color:var(--danger-text)" onclick="annulerCommande('${escJs(v.id)}')">✕ Annuler la commande</button>`:''}
+          ${!rienEncaisse&&isAdmin()?`<button class="btn small" style="color:var(--danger-text);border-color:var(--danger-text)" onclick="ouvrirRemboursement('${escJs(v.id)}')">⟲ Rembourser</button>`:''}
         </div>`:''}
-        ${!solde&&!isAdmin()?`<button class="btn small btn-primary" onclick="ouvrirFinalisation('${v.id}')">+ Paiement</button>`:''}
       </div>
     </div>`;
   }).join('');
@@ -3835,6 +3869,45 @@ function _confirmerFinalisation(){
       showToast(res.solde
         ? `✓ Commande soldée ! Paiement de ${fmt(montant)} encaissé.`
         : `✓ Paiement de ${fmt(montant)} encaissé. Restant : ${fmt(res.restant)}`);
+    });
+}
+
+/**
+ * Annuler une commande qui n'a rien encaissé — typiquement une commande « à
+ * la livraison » qui ne se fera pas.
+ *
+ * Pas de fenêtre de saisie : il n'y a ni montant, ni date, ni décaissement à
+ * créer. Rien n'est sorti de la caisse, donc rien n'y rentre ni n'en sort.
+ * C'est toute la différence avec « ⟲ Rembourser ».
+ *
+ * Le nom du geste porte SA CIBLE : l'échec d'une annulation ne doit pas
+ * faire passer l'annulation suivante, sur une autre commande, pour son rejeu.
+ */
+function annulerCommande(venteId){
+  return geste('annulation:' + venteId, function(){ return _annulerCommande(venteId); });
+}
+function _annulerCommande(venteId){
+  const v=STATE.ventes.find(x=>x.id===venteId); if(!v) return;
+  // Le contrôle qui compte est dans la fonction serveur ; celui-ci évite
+  // seulement un aller-retour et nomme le bon geste.
+  if((v.acompte||0)!==0){
+    showToast('⚠ Cette commande a déjà encaissé '+fmt(v.acompte)+' : passez par ⟲ Rembourser.');
+    return;
+  }
+  if(!confirm('Annuler la commande de '+(v.client||venteId)+' ?\n\n'
+            + fmt(v.montant||0)+' — rien n\'a été encaissé, la caisse ne bouge pas.')) return;
+
+  const motif=(prompt('Motif de l\'annulation (facultatif) :')||'').trim();
+
+  return annulerCommandeNonEncaissee(venteId, motif)
+    .then(function(res){
+      if(!res || res.ok===false){ showToast('⛔ '+((res&&res.erreur)||'Annulation refusée.')); return; }
+      // L'état local APRÈS la base, jamais avant : on recharge plutôt que de
+      // recopier à la main ce que le serveur vient d'écrire.
+      return chargerDonnees().then(function(){
+        renderBijouxArr(); renderJournal(); renderDashboard();
+        showToast('✓ Commande '+venteId+' annulée. Aucun mouvement de caisse.');
+      });
     });
 }
 
@@ -4702,8 +4775,40 @@ document.getElementById('v-paiement-choix')?.addEventListener('click', function 
   if (b) choisirPaiement(b.getAttribute('data-paiement'));
 });
 
+/**
+ * Le champ Acompte, quand la commande est « à la livraison ».
+ *
+ * On le vide, on le rend inerte, et ON LE DIT. Le laisser actif poserait la
+ * question « combien a-t-elle versé ? » là où la réponse est forcément
+ * « rien » — et le serveur refuserait la vente (migration 046) après coup,
+ * ce qui est le pire moment pour l'apprendre.
+ *
+ * Le libellé change AUSSI : « Laisser vide = soldé » est exactement ce qui a
+ * fait entrer 50 000 F en caisse pour un bijou qui n'était pas parti.
+ *
+ * On remet l'état d'origine dans tous les autres cas : repeindre depuis le
+ * champ et non depuis l'intention, c'est la même discipline que les tuiles
+ * de paiement — `onChangePaiementVente()` peut refuser le compte épargne et
+ * revenir à « especes ».
+ */
+function majChampAcompteLivraison(paiement) {
+  var champ = document.getElementById('v-acompte');
+  if (!champ) return;
+  var grp   = champ.closest('.form-group');
+  var lab   = grp && grp.querySelector('.form-label');
+  var livr  = (paiement === 'livraison');
+
+  if (livr) { champ.value = ''; }
+  champ.disabled    = livr;
+  champ.placeholder = livr ? 'Rien avant la livraison' : 'Laisser vide = soldé';
+  if (lab) lab.textContent = livr ? 'Acompte — aucun à la livraison'
+                                 : 'Acompte (F CFA)';
+  recalcTotalVente();
+}
+
 function onChangePaiementVente(){
   var paiement=document.getElementById('v-paiement')&&document.getElementById('v-paiement').value;
+  majChampAcompteLivraison(paiement);
   var bloc=document.getElementById('v-compte-bloc');
   if(!bloc)return;
   if(paiement!=='compte'){bloc.style.display='none';return;}
