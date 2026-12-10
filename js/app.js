@@ -20,7 +20,7 @@
  * qui « peut tout faire » alors que les droits sont restreints, c'est presque
  * toujours ça.
  */
-const APP_VERSION = '2026-11-13-facture-sans-aplat';
+const APP_VERSION = '2026-12-10-saisie-mobile';
 
 /**
  * Domaine de la vitrine publique, pour le QR imprime sur les factures.
@@ -574,6 +574,11 @@ function rendreQrProfil() {
                    + esc(e.message) + '</span>';
     if (aide) aide.textContent = '';
   });
+
+  // Les cartes de visite vivent dans le meme ecran et partagent ce code QR.
+  // Un seul point d'appel : les deux chemins qui ouvrent le profil passent
+  // deja par ici.
+  rendreApercuCartes();
 }
 
 /** Le télécharger, en grand, pour une affiche ou un autocollant. */
@@ -598,6 +603,306 @@ function telechargerQrVitrine() {
   }).finally(function () {
     if (btn) { btn.disabled = false; btn.textContent = '⤓ Télécharger le QR'; }
   });
+}
+
+/* ─────────────────────────────────────────────────────────────────────────
+   LA CARTE DE VISITE — deux modèles, recto / verso, QR au verso
+
+   UN SEUL DOCUMENT, DEUX FENÊTRES, exactement comme la facture : la chaîne
+   que l'aperçu affiche est celle que l'impression reçoit. C'est la leçon du
+   2026-11-13 — « l'aperçu EST le document, il ne lui ressemble pas ».
+   `CARTE_CSS` se suffit donc à elle-même et n'hérite jamais de `style.css`.
+
+   DEUX MODÈLES, ET LEUR DIFFÉRENCE N'EST PAS DÉCORATIVE :
+
+   - « Filet » n'a AUCUN APLAT. Le navigateur n'imprime pas les fonds par
+     défaut (§ 3, mesuré sur la facture) : ce modèle sort juste de n'importe
+     quelle machine, cochée ou non.
+   - « Nuit » a un recto noir. Il EXIGE les graphismes d'arrière-plan, d'où
+     `print-color-adjust: exact` sur le document.
+
+   C'EST LA SEULE PLACE DU PROJET OÙ L'ON FORCE LES FONDS, et c'est l'inverse
+   de la facture — assumé. Une facture s'imprime tous les jours sur
+   l'imprimante du comptoir, et une bande noire pleine largeur y coûte de
+   l'encre à chaque vente. Une carte de visite part UNE fois chez
+   l'imprimeur : la couleur n'y est pas un ornement, c'est le produit.
+
+   LE LOGO NE VA PAS SUR LE FOND NOIR. C'est un JPEG, donc sans transparence
+   (§ 3) : sur du noir, son fond blanc ferait un rectangle. En `multiply` il
+   disparaîtrait tout entier. Le modèle « Nuit » porte donc son recto en
+   typographie seule, et réserve le logo au verso, qui est blanc.
+   ───────────────────────────────────────────────────────────────────────── */
+
+const CARTE_CSS = `
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:#fff;font-family:'Segoe UI',Arial,Helvetica,sans-serif;
+     -webkit-print-color-adjust:exact;print-color-adjust:exact}
+.carte{width:85mm;height:55mm;overflow:hidden;background:#fff;color:#1A1916;
+       display:flex;page-break-after:always;break-after:page}
+.carte:last-child{page-break-after:auto;break-after:auto}
+.carte-int{flex:1;display:flex;flex-direction:column;align-items:center;
+           justify-content:center;text-align:center;padding:4.5mm 6mm}
+.c-logo{max-height:13mm;max-width:40mm;object-fit:contain;display:block}
+.carte.nuit + .carte .c-logo{max-height:9mm}
+.c-nom{font-size:11.5pt;font-weight:700;letter-spacing:0.07em;line-height:1.2;margin-top:2.4mm}
+.c-slogan{font-size:5.8pt;letter-spacing:0.15em;text-transform:uppercase;
+          color:#8a6a1a;margin-top:1.6mm;line-height:1.5;max-width:62mm}
+.c-filet{width:16mm;height:0.6mm;background:#C9A84C;margin:3.2mm 0}
+.c-contact{font-size:8pt;line-height:1.6}
+.c-contact span{font-size:6.4pt;letter-spacing:0.1em;text-transform:uppercase;color:#8a6a1a}
+.c-legende{font-size:5.8pt;letter-spacing:0.15em;text-transform:uppercase;color:#555;margin-bottom:2.6mm}
+.c-qr{width:25mm;height:25mm;display:block;image-rendering:pixelated}
+.c-lien{font-size:7pt;line-height:1.55;color:#1A1916;margin-top:2.6mm}
+.c-lien em{font-style:normal;color:#555}
+.carte.nuit{background:#1A1916;color:#fff}
+.carte.nuit .c-nom,.carte.nuit .c-slogan{color:#C9A84C}
+.carte.nuit .c-contact{color:#fff}
+.carte.nuit .c-contact span{color:#C9A84C}
+/* MODELE « BANDEAU » — la maquette fournie le 2026-12-05.
+   AUCUN POSITIONNEMENT ABSOLU, ET C EST LA CORRECTION : la bande etait posee
+   a 30 mm du haut et le pied a 42,5 mm. Le slogan de cette boutique fait
+   46 caracteres, donc deux lignes dans la bande — qui recouvrait alors le
+   telephone. Une colonne flexible laisse chaque bloc pousser le suivant :
+   la bande tombe ou le pied la laisse, quelle que soit la longueur des
+   textes d une boutique qu on ne connait pas encore. */
+.carte.bandeau .carte-int{padding:0;display:flex;flex-direction:column;text-align:left}
+.b-tete{display:flex;align-items:center;gap:3.6mm;padding:7mm 7mm 0;flex:1 1 auto}
+.b-tete .c-logo{max-height:13mm}
+.b-nom{font-size:11.5pt;font-weight:700;letter-spacing:0.03em;line-height:1.2}
+.b-bande{background:#1A1916;color:#fff;padding:2.6mm 7mm;text-align:right;
+         font-size:9pt;line-height:1.35;letter-spacing:0.03em;flex:0 0 auto}
+.b-pied{padding:3.2mm 7mm 4.5mm;text-align:center;font-size:7.5pt;line-height:1.7;flex:0 0 auto}
+.b-pied .gris{color:#555}
+.b-verso{flex:1 1 auto;display:flex;flex-direction:column;align-items:center;
+         justify-content:center;text-align:center;padding:4mm 6mm}
+.b-verso-bande{font-size:7.5pt}
+.b-verso-bande em{font-style:normal;opacity:0.78;margin-left:4mm}
+@page{size:85mm 55mm;margin:0}
+@media print{html,body{width:85mm;background:#fff}}
+@media screen{
+  body{display:flex;flex-direction:column;align-items:center;gap:4mm;padding:4mm;background:#e9e5dc}
+  .carte{box-shadow:0 1px 7px rgba(60,44,20,0.20);border-radius:1mm}
+}
+`;
+
+/**
+ * Le logo de la boutique pour une carte — ou rien, comme `_logoFacture()`.
+ *
+ * IL NE PASSE PAS PAR `_logoFacture()`, ET C’EST LA RAISON : celle-ci pose
+ * un `max-height` EN PIXELS, pensé pour une facture lue à l’écran. Une carte
+ * se mesure en millimètres de papier. Passer 11 y donnait onze pixels, soit
+ * un logo de 3 mm — vu au banc d’essai, invisible à l œil sur la page.
+ *
+ * La taille vit donc dans `CARTE_CSS` (`.c-logo`), en mm, et l’image ne
+ * porte aucun style en ligne qui pourrait la contredire.
+ */
+function _carteLogo() {
+  var b = boutiqueInfos();
+  if (!b.logo) return '';
+  return '<img class="c-logo" src="' + esc(b.logo) + '" alt="' + esc(b.nom) + '" />';
+}
+
+/** Les champs de vitrine que `boutiqueInfos()` ne porte pas. */
+function _carteExtras() {
+  var b = (typeof Auth !== 'undefined' && Auth.connecte()) ? Auth.boutique() : {};
+  return {
+    whatsapp:  b.whatsapp  || '',
+    email:     b.email     || '',
+    site:      b.site_web  || '',
+    instagram: b.instagram || ''
+  };
+}
+
+/** « marjanbijouterie.com » — l'adresse telle qu'on la lit, pas telle qu'on la tape. */
+function _carteSiteCourt(url) {
+  return String(url || '').replace(/^https?:\/\//i, '').replace(/^www\./i, '').replace(/\/+$/, '');
+}
+
+/**
+ * Le bloc de contact du recto.
+ *
+ * UN SEUL NUMÉRO QUAND C'EST LE MÊME. Marjan Dakar porte le même numéro en
+ * téléphone et en WhatsApp : deux lignes identiques l'une sous l'autre, c'est
+ * la carte chargée que la demande écarte. On compare les chiffres, pas les
+ * chaînes — « 78 487 5252 » et « 78 487 52 52 » sont le même numéro.
+ */
+function _carteContacts() {
+  var b = boutiqueInfos(), x = _carteExtras(), lignes = [];
+  // LES NEUF DERNIERS CHIFFRES, PAS LA CHAINE ENTIERE. Un numero senegalais
+  // en porte neuf ; le champ WhatsApp est souvent saisi avec son indicatif
+  // (+221) et le telephone sans. Comparer brut les afficherait deux fois.
+  var local = function (s) { return String(s || '').replace(/\D/g, '').slice(-9); };
+
+  if (b.telephone && local(x.whatsapp) && local(x.whatsapp) === local(b.telephone)) {
+    lignes.push('<span>Tél · WhatsApp</span><br>' + esc(b.telephone));
+  } else {
+    if (b.telephone)  lignes.push('<span>Tél</span> ' + esc(b.telephone));
+    if (x.whatsapp)   lignes.push('<span>WhatsApp</span> ' + esc(x.whatsapp));
+  }
+  if (b.adresse) lignes.push(esc(b.adresse));
+  if (x.email)   lignes.push(esc(x.email));
+  return lignes.length ? '<div class="c-contact">' + lignes.join('<br>') + '</div>' : '';
+}
+
+/**
+ * Le pied du modele « Bandeau » : coordonnees centrees sous la bande.
+ *
+ * L ADRESSE N EST PAS EN GRIS CLAIR. La maquette fournie la pose en gris
+ * pale ; mesure sur la facture le 2026-11-13, un #aaa tombe a 2,32:1 sur du
+ * papier. C est #555 (7,46:1), qui lit pareil et s imprime vraiment.
+ */
+function _bandeauPied() {
+  var b = boutiqueInfos(), x = _carteExtras(), l = [];
+  var local = function (s) { return String(s || '').replace(/\D/g, '').slice(-9); };
+
+  if (b.telephone && local(x.whatsapp) && local(x.whatsapp) === local(b.telephone)) {
+    l.push('Tél. · WhatsApp : ' + esc(b.telephone));
+  } else {
+    var t = [];
+    if (b.telephone) t.push('Tél. : ' + esc(b.telephone));
+    if (x.whatsapp)  t.push('WhatsApp : ' + esc(x.whatsapp));
+    if (t.length) l.push(t.join('&nbsp;&nbsp; '));
+  }
+  var deux = [];
+  if (x.email) deux.push(esc(x.email));
+  if (x.site)  deux.push(esc(_carteSiteCourt(x.site)));
+  if (deux.length) l.push(deux.join('&nbsp;&nbsp; '));
+  if (b.adresse) l.push('<span class="gris">' + esc(b.adresse) + '</span>');
+
+  return l.length ? '<div class="b-pied">' + l.join('<br>') + '</div>' : '';
+}
+
+/**
+ * Le recto du modele « Bandeau », d apres la maquette fournie le 2026-12-05.
+ *
+ * DEUX ECARTS A LA MAQUETTE, ET AUCUN N EST UN GOUT :
+ *
+ * 1. PAS DE CARRE GRIS AUTOUR DU LOGO. Le logo d une boutique est un JPEG,
+ *    donc avec un fond blanc. Pose sur un aplat gris, il y dessinerait un
+ *    rectangle blanc — le defaut saute aux yeux des que le logo n est pas
+ *    carre. Le monogramme tient seul, et Gemini le disait aussi : il a
+ *    besoin d air, pas d un caisson.
+ * 2. LA BANDE PORTE LE SLOGAN, PAS UN NOM. La maquette y met la personne ;
+ *    une boutique n en a pas une seule. Le slogan y tient le meme role :
+ *    une ligne, alignee a droite, blanche sur noir (18,4:1).
+ *
+ * Sans slogan, la bande porte le nom de la boutique — jamais une bande vide,
+ * qui se lirait comme un defaut d impression.
+ */
+function _bandeauRecto() {
+  var b = boutiqueInfos();
+  var logo = _carteLogo();
+  return '<div class="carte bandeau"><div class="carte-int">'
+       + '<div class="b-tete">' + logo + '<div>'
+       + '<div class="b-nom">' + esc(b.nom) + '</div>'
+       + '</div></div>'
+       + '<div class="b-bande">' + esc(b.slogan || b.nom) + '</div>'
+       + _bandeauPied()
+       + '</div></div>';
+}
+
+/**
+ * Le verso, selon le modele.
+ *
+ * « Bandeau » reprend sa bande au bas du verso, avec le site et le pseudo :
+ * les deux faces se reconnaissent alors comme une meme carte. Les deux
+ * autres gardent le QR seul au centre, legende dessus, liens dessous.
+ */
+function _carteVerso(modele, qrSrc) {
+  var b = boutiqueInfos(), x = _carteExtras(), bas = [];
+  if (x.site)      bas.push(esc(_carteSiteCourt(x.site)));
+  if (x.instagram) bas.push('<em>@' + esc(x.instagram) + '</em>');
+
+  var legende = '<div class="c-legende">Scannez pour découvrir nos bijoux</div>';
+  var qr = qrSrc ? '<img class="c-qr" src="' + esc(qrSrc) + '" alt="Code QR de la vitrine" />' : '';
+
+  if (modele === 'bandeau') {
+    return '<div class="carte bandeau"><div class="carte-int">'
+         + '<div class="b-verso">' + legende + qr + '</div>'
+         + (bas.length ? '<div class="b-bande b-verso-bande">' + bas.join('') + '</div>' : '')
+         + '</div></div>';
+  }
+
+  var avecLogo = (modele === 'nuit');
+  return '<div class="carte"><div class="carte-int">'
+       + (avecLogo ? _carteLogo() : '')
+       + (avecLogo && b.logo ? '<div class="c-legende" style="margin-top:2.6mm">' : '<div class="c-legende">')
+       + 'Scannez pour découvrir nos bijoux</div>'
+       + qr
+       + (bas.length ? '<div class="c-lien">' + bas.join('<br>') + '</div>' : '')
+       + '</div></div>';
+}
+
+/** Le document complet d'un modèle : recto, puis verso, une page chacun. */
+function _documentCarte(modele, qrSrc) {
+  var b = boutiqueInfos();
+  var recto;
+
+  if (modele === 'bandeau') {
+    recto = _bandeauRecto();
+  } else if (modele === 'nuit') {
+    recto = '<div class="carte nuit"><div class="carte-int">'
+          + '<div class="c-nom" style="margin-top:0">' + esc(b.nom) + '</div>'
+          + (b.slogan ? '<div class="c-slogan">' + esc(b.slogan) + '</div>' : '')
+          + '<div class="c-filet"></div>'
+          + _carteContacts()
+          + '</div></div>';
+  } else {
+    recto = '<div class="carte"><div class="carte-int">'
+          + _carteLogo()
+          + '<div class="c-nom">' + esc(b.nom) + '</div>'
+          + (b.slogan ? '<div class="c-slogan">' + esc(b.slogan) + '</div>' : '')
+          + '<div class="c-filet"></div>'
+          + _carteContacts()
+          + '</div></div>';
+  }
+
+  return '<!DOCTYPE html><html lang="fr"><head><meta charset="UTF-8">'
+       + '<meta name="viewport" content="width=device-width, initial-scale=1">'
+       + '<title>Carte de visite - ' + esc(b.nom) + '</title>'
+       + '<style>' + CARTE_CSS + '</style></head><body>'
+       + recto + _carteVerso(modele, qrSrc)
+       + '</body></html>';
+}
+
+var _carteDocs = { filet: '', nuit: '', bandeau: '' };
+
+/** Les deux aperçus de la carte « Vitrine publique ». */
+function rendreApercuCartes() {
+  if (!document.getElementById('b-carte-filet')) return;
+  qrVitrineCanvas(600).then(function (cv) {
+    _montrerCartes(cv.toDataURL('image/png'));
+  }).catch(function (e) {
+    // Sans code boutique, pas de QR — mais la carte garde tout son sens.
+    console.warn('QR de carte indisponible :', e.message);
+    _montrerCartes('');
+  });
+}
+
+function _montrerCartes(qrSrc) {
+  _carteDocs.bandeau = _documentCarte('bandeau', qrSrc);
+  _carteDocs.filet = _documentCarte('filet', qrSrc);
+  _carteDocs.nuit  = _documentCarte('nuit',  qrSrc);
+  ['bandeau', 'filet', 'nuit'].forEach(function (m) {
+    var ifr = document.getElementById('b-carte-' + m);
+    if (!ifr) return;
+    ifr.onload = function () {
+      try {
+        ifr.style.height = ifr.contentDocument.documentElement.scrollHeight + 'px';
+      } catch (e) { ifr.style.height = '480px'; }
+    };
+    ifr.srcdoc = _carteDocs[m];
+  });
+}
+
+/** L'imprimer : la même chaîne que l'aperçu, réécrite telle quelle. */
+function imprimerCarte(modele) {
+  var doc = _carteDocs[modele];
+  if (!doc) { showToast('Les cartes ne sont pas encore prêtes.'); return; }
+  var win = window.open('', '_blank', 'width=560,height=620');
+  win.document.write(doc);
+  win.document.close();
+  setTimeout(function () { win.focus(); win.print(); win.close(); }, 500);
 }
 
 /** Ligne d'identité pour un document : « Adresse · Tél · NINEA ». */

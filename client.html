@@ -2,7 +2,7 @@
 <html lang="fr">
 <head>
 <meta charset="UTF-8" />
-<meta name="viewport" content="width=device-width,initial-scale=1" />
+<meta name="viewport" content="width=device-width,initial-scale=1, interactive-widget=resizes-content" />
 <title>KAYOR — Espace Client</title>
 <style>
 :root{
@@ -23,7 +23,10 @@ body{background:var(--bg);color:var(--text);font-family:-apple-system,BlinkMacSy
 .logo-area h1{font-size:20px;color:var(--or);margin-top:10px;letter-spacing:2px;text-transform:uppercase}
 .logo-area p{font-size:12px;color:var(--sub);margin-top:4px}
 .form-label{display:block;font-size:12px;color:var(--sub);text-transform:uppercase;letter-spacing:1px;margin-bottom:6px}
-.form-input{width:100%;background:var(--noir2);border:1px solid var(--border);border-radius:8px;padding:11px 14px;color:var(--text);font-size:15px;outline:none;transition:border 0.2s}
+/* 16 px, pas 15 : Safari agrandit la page des qu un champ est sous ce
+   seuil, et ne revient jamais en arriere. Cette page est ouverte sur un
+   telephone, et c est la qu une cliente tape le montant de son depot. */
+.form-input{width:100%;background:var(--noir2);border:1px solid var(--border);border-radius:8px;padding:11px 14px;color:var(--text);font-size:16px;outline:none;transition:border 0.2s}
 .form-input:focus{border-color:var(--or)}
 .form-group{margin-bottom:18px}
 .pin-row{display:flex;gap:10px;justify-content:center}
@@ -254,8 +257,8 @@ body{background:var(--bg);color:var(--text);font-family:-apple-system,BlinkMacSy
   </div>
 </div>
 
-<script src="js/verrou.js?v=2026-11-04b"></script>
-  <script src="js/security.js?v=2026-11-04b"></script>
-<script src="js/client.js?v=2026-11-04b"></script>
+<script src="js/verrou.js?v=2026-12-10a"></script>
+  <script src="js/security.js?v=2026-12-10a"></script>
+<script src="js/client.js?v=2026-12-10a"></script>
 </body>
 </html>

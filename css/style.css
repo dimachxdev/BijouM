@@ -1172,3 +1172,34 @@ body[data-occupe]::before {
 }
 
 @media print { body[data-occupe]::before { display: none; } }
+
+/* ============================================================
+   16 PX MINIMUM SOUS LE DOIGT — le seuil de zoom d'iOS
+   ============================================================
+   Signale le 2026-12-10 : « le formulaire bouge et fait zoom ».
+   Mesure a 375 px, fenetre de vente ouverte : les CINQ champs
+   visibles etaient a 14 px.
+
+   Safari sur iPhone agrandit la page des qu'on touche un champ dont le
+   corps est INFERIEUR A 16 PX. Le seuil est exact : 15,9 px zoome encore.
+   Et il ne revient JAMAIS en arriere — un seul passage sur le champ Date
+   laisse toute l'application agrandie pour le reste de la session. C'est
+   ce qui se lit comme « ca bouge ».
+
+   LA REPONSE N'EST PAS `user-scalable=no` NI `maximum-scale=1`. Cela
+   supprime le pincement pour tout le monde, y compris pour qui en a besoin
+   pour lire, et traite le symptome. Donner aux champs la taille que le
+   navigateur attend supprime la cause.
+
+   `pointer: coarse` dit « c'est un doigt qui pointe » — la vraie question.
+   La largeur en second, pour une machine qui ne repondrait pas a la
+   premiere. Un portable tactile avec souris repond `fine` et garde ses
+   14 px.
+
+   Les champs de fichier sont hors du lot : ils n'ouvrent pas de clavier.
+   ============================================================ */
+@media (pointer: coarse), (max-width: 767px) {
+  input:not([type="hidden"]):not([type="file"]),
+  select,
+  textarea { font-size: 16px; }
+}

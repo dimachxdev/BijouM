@@ -1,6 +1,6 @@
 # Déploiement — vitrine publique, QR, CGU et verrou des gestes
 
-Mis à jour le 2026-11-13. À suivre dans l'ordre.
+Mis à jour le 2026-12-10. À suivre dans l'ordre.
 
 > **Ce déploiement porte quatre lots.** La vitrine et les CGU, prêts depuis le
 > 2026-10-31 et jamais mis en ligne ; le verrou des gestes ; les sauvegardes
@@ -552,6 +552,62 @@ Imprimez la facture, scannez-la.
 > encodeur QR faux produit une image parfaitement plausible — deux bogues
 > l'ont montré le 2026-10-31, et mes propres tests passaient sur un encodeur
 > illisible. Le téléphone a le dernier mot.
+
+---
+
+### c sexdecies. La carte de visite, deux modèles
+
+**Paramètres → Vitrine publique**, sous le code QR. Trois aperçus côte à côte,
+« Bandeau », « Filet » et « Nuit », chacun avec son bouton **🖨 Imprimer / PDF**.
+« Bandeau » reprend la maquette fournie le 2026-12-05 ; sa bande noire demande
+les graphismes d'arrière-plan, comme « Nuit ».
+
+À vérifier, dans cet ordre :
+
+1. **Les deux aperçus se peignent** et portent vos informations — nom, slogan,
+   téléphone, e-mail, site, pseudo Instagram. Rien n'est saisi ici : tout vient
+   du profil juste au-dessus. Changez-y le téléphone, rouvrez l'écran, la carte
+   suit.
+2. **Un seul numéro quand c'est le même.** Si téléphone et WhatsApp portent les
+   mêmes neuf chiffres, la carte écrit une seule ligne « Tél · WhatsApp ».
+3. **Imprimer « Filet »** → un PDF de **deux pages**, 85 × 55 mm chacune : le
+   recto, puis le verso. Aucun aplat : rien à cocher.
+4. **Imprimer « Nuit »** → **cochez « Graphismes d'arrière-plan »** dans la
+   fenêtre d'impression si le recto sort blanc. Le document force déjà les
+   couleurs (`print-color-adjust: exact`), mais la case reste la ceinture.
+5. **Scanner le QR du verso sur la carte imprimée**, avec un téléphone. Il doit
+   ouvrir votre vitrine. C'est la seule vérification qui compte — ne commandez
+   pas une boîte avant.
+
+> Mesuré au banc : carte **85,0 × 55,0 mm**, QR de **25 mm pour 37 modules**
+> (0,68 mm par module), contraste le plus faible **5,05:1**. Le fichier est à
+> la taille finale, sans fond perdu : si votre imprimeur en demande, donnez-lui
+> le PDF et laissez-le faire l'imposition.
+
+---
+
+### c septdecies. La saisie sur téléphone : plus de zoom
+
+**Sur un vrai iPhone**, pas sur un simulateur — c'est le seul verdict qui
+compte ici, comme pour le QR.
+
+1. Ouvrir **Nouvelle vente**, toucher le champ **Date**, puis **Acompte**.
+   La page ne doit **plus s'agrandir**. Avant, un seul passage sur Date
+   laissait toute l'application zoomée jusqu'à la fermeture de l'onglet.
+2. Clavier ouvert, le bouton **Enregistrer** doit rester atteignable sans
+   fermer le clavier.
+3. Même essai sur le **portail cliente** (`client.html`) : le numéro à la
+   connexion, puis le **montant du dépôt**. Sa feuille de style est en ligne
+   dans la page, donc elle a été corrigée séparément — c'est l'écran à ne pas
+   oublier.
+4. Sur un **ordinateur**, vérifier que les champs n'ont **pas** grossi : la
+   règle ne s'applique qu'à un pointeur grossier. Mesuré à 1280 px : 14 px,
+   inchangés.
+
+> ⚠ **Les corrections de modale du 2026-11-13 ne sont toujours pas en ligne.**
+> Le verrou de défilement, le bouton collé en bas et la réouverture en haut de
+> formulaire arrivent avec ce même déploiement. Tant qu'il n'est pas fait, la
+> page continue de défiler derrière la fenêtre sur le site en production.
 
 ---
 

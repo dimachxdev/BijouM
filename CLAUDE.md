@@ -678,6 +678,51 @@ Les corrections, et pourquoi elles sont écrites ainsi :
 le débordement) ne bougeaient pas ; les quatre vraies ne se voyaient qu'en
 lisant `scrollY`, `body.overflow` et `scrollTop` dans le navigateur.
 
+### Un champ sous 16 px fait zoomer iOS, et il ne revient jamais
+
+Signalé le 2026-12-10 : « le formulaire bouge et fait zoom ». Deux plaintes
+dans une phrase, et **une seule était nouvelle**.
+
+Safari sur iPhone agrandit la page dès qu'on touche un champ dont le corps
+est **inférieur à 16 px**. Le seuil est exact — 15,9 px zoome encore — et le
+retour en arrière **n'existe pas** : un seul passage sur le champ Date laisse
+toute l'application agrandie pour le reste de la session. On ne voit donc pas
+un zoom, on voit une interface qui a bougé et qui le reste.
+
+Mesuré à 375 px, fenêtre « Nouvelle vente » ouverte : **les cinq champs
+visibles étaient à 14 px**, `date` et `number` compris — les deux qu'on touche
+en premier. Et le **portail cliente a sa propre feuille**, donc hors de la
+correction de `style.css` : ses champs étaient à **15 px**, un pixel sous le
+seuil, y compris le montant du dépôt — le seul écran où une cliente engage de
+l'argent.
+
+**La réponse n'est pas `user-scalable=no` ni `maximum-scale=1`.** Cela
+supprime le pincement pour tout le monde, y compris pour qui en a besoin pour
+lire, et ne traite que le symptôme. Donner aux champs la taille que le
+navigateur attend supprime la cause.
+
+**La requête porte sur `pointer: coarse`, pas sur la largeur seule.** « C'est
+un doigt qui pointe » est la vraie question ; la largeur ne vient qu'en
+second, pour une machine qui ne répondrait pas à la première. Un portable
+tactile avec souris répond `fine` et garde ses 14 px — vérifié à 1280 px, les
+champs n'ont pas bougé.
+
+Les champs de fichier sont hors du lot : ils n'ouvrent pas de clavier.
+
+**Et `interactive-widget=resizes-content` est posé sur le `viewport`** de
+`index.html` et `client.html`. Par défaut le clavier ne redimensionne pas le
+cadre de mise en page : il se pose **par-dessus**, et le bas de la modale —
+donc « Enregistrer » — passe dessous. Avec ce réglage, `dvh` suit le clavier
+et la feuille s'arrête juste au-dessus. C'est le complément de la règle « une
+modale qui bouge sous le doigt », qui avait traité le défilement mais pas le
+clavier.
+
+**Toute page qui porte ses propres styles doit être vérifiée à part.**
+`client.html` a son `<style>` en ligne : la correction de `css/style.css` ne
+l'atteignait pas, et rien ne l'aurait signalé. `operateur.html` partage la
+feuille — mais il fallait lui changer son empreinte `?v=`, sans quoi il
+servait l'ancienne depuis le cache.
+
 ### Une liste ne montre pas tout : elle a une fiche à côté
 
 Demandé le 2026-11-13 pour les reprises. **Cinq champs enregistrés
@@ -1150,6 +1195,117 @@ compare — **zéro écart**. C'est le bon périmètre, puisque c'est le dessin 
 Et la règle ci-dessus vaut entière : **un encodeur QR faux produit une image
 parfaitement plausible.** Le texte sous le bouton le dit à la propriétaire —
 scanner une fois avant d'imprimer en nombre.
+
+### La carte de visite est le seul document où l'on force les fonds
+
+Demandé le 2026-12-05 : deux modèles, recto / verso, QR au dos, « pas trop
+chargé ». Ils vivent dans l'écran « Vitrine publique », sous le QR, parce
+qu'ils le réutilisent — le code du verso est celui qu'on vient de voir, logo
+compris.
+
+Même construction que la facture, pour la même raison : **un document, deux
+fenêtres.** `CARTE_CSS` se suffit à elle-même, `_documentCarte()` bâtit la
+chaîne entière, l'aperçu la reçoit dans un `iframe` et `imprimerCarte()` la
+réécrit telle quelle. Aucune règle de `style.css` ne l'atteint.
+
+**C'est ici, et ici seulement, qu'on écrit `print-color-adjust: exact`** —
+l'inverse exact de la facture, et c'est assumé. Une facture s'imprime tous
+les jours sur l'imprimante du comptoir : une bande noire y coûte de l'encre
+à chaque vente, d'où « aucun aplat ne porte une information ». Une carte de
+visite part **une fois** chez l'imprimeur, en quelques centaines
+d'exemplaires : la couleur n'y est pas un ornement, c'est le produit.
+
+Les deux modèles ne sont pas deux goûts, ils couvrent deux situations :
+
+| | |
+|---|---|
+| **Filet** | aucun aplat. Sort juste de n'importe quelle machine, case « graphismes d'arrière-plan » cochée ou non. |
+| **Bandeau** | la maquette fournie par la boutique. Bande noire : même exigence que « Nuit ». |
+| **Nuit** | recto noir, nom en or. **Exige** cette case ; `print-color-adjust` la force, le texte sous l'aperçu le rappelle. |
+
+**Le logo ne va pas sur le fond noir.** C'est un JPEG, donc sans
+transparence (voir « Trois plans ») : sur du noir son fond blanc ferait un
+rectangle, et en `multiply` il disparaîtrait entier. « Nuit » porte donc un
+recto en typographie seule et réserve le logo à son verso, qui est blanc.
+
+**`_logoFacture()` compte en PIXELS, et une carte se mesure en
+millimètres.** Lui passer 11 donnait onze pixels, soit un logo de 3 mm —
+vu au banc d'essai, invisible à l'œil sur la page. D'où `_carteLogo()`, qui
+n'écrit aucun style en ligne et laisse `.c-logo` décider, en mm.
+
+**Les neuf derniers chiffres, pas la chaîne entière.** Le champ WhatsApp est
+souvent saisi avec son indicatif et le téléphone sans : ici
+`+221 78 487 62 62` et `78 487 62 62`. Comparés bruts, le même numéro
+s'imprimait deux fois sur une carte qu'on nous demandait d'alléger.
+
+Mesuré dans le navigateur, pas estimé — carte **85,0 × 55,0 mm**, deux pages
+par fichier, `print-color-adjust: exact` sur les deux modèles :
+
+| | |
+|---|---|
+| Nom (Filet, noir sur blanc) | 17,58:1 |
+| Nom (Nuit, or sur noir) | 7,69:1 |
+| Site · pseudo | 7,46:1 |
+| Slogan et libellés (or foncé sur blanc) | **5,05:1** |
+
+Le QR fait **25 mm pour 37 modules**, marge de silence comprise, soit
+**0,68 mm par module**. Ne pas le réduire pour gagner de la place : sous un
+demi-millimètre, un code imprimé se lit chez certaines clientes et pas chez
+d'autres — et cela ne se voit pas sur l'image. La règle de l'encodeur vaut
+entière : **un encodeur QR faux produit une image parfaitement plausible.**
+Scanner une carte avant d'en commander une boîte.
+
+**Le fichier fait deux pages, pas une planche.** `@page{size:85mm 55mm}` et
+une carte par page : c'est ce qu'un imprimeur attend. Ne pas « optimiser »
+en posant dix cartes sur un A4 — l'imposition est son métier, et une planche
+faite ici lui enlèverait le fond perdu.
+
+### Le modèle « Bandeau » vient d'une maquette, pas d'une idée
+
+Fourni le 2026-12-05 : une carte d'entreprise très sobre — logo en haut à
+gauche, nom en gras à côté, **bande noire pleine largeur aux deux tiers**
+portant le nom de la personne aligné à droite, trois lignes de contact
+centrées dessous. Mesuré sur l'image : la bande commence à **52 %** de la
+hauteur. La nôtre y est aussi.
+
+**Trois écarts à la maquette, et aucun n'est un goût :**
+
+- **Pas de carré gris autour du logo.** Le logo d'une boutique est un JPEG,
+  donc avec un fond blanc. Posé sur un aplat gris, il y dessinerait un
+  rectangle blanc. Le monogramme tient seul.
+- **La bande porte le slogan, pas un nom.** La maquette y met la personne ;
+  une boutique n'en a pas une seule, et nous ne stockons pas de titulaire.
+  Sans slogan, la bande porte le nom de la boutique — jamais une bande vide,
+  qui se lirait comme un défaut d'impression.
+- **L'adresse n'est pas en gris clair.** La maquette l'y met ; c'est
+  exactement le `#aaa` mesuré à **2,32:1** sur la facture le 2026-11-13.
+  Ici `#555`, 7,46:1.
+
+**Aucun positionnement absolu dans ce modèle, et c'est une correction.** La
+bande était d'abord posée à 30 mm du haut et le pied à 42,5 mm — des chiffres
+lus sur la maquette. Le slogan de cette boutique fait 46 caractères, donc
+deux lignes dans la bande, qui **recouvrait alors le téléphone**. Une colonne
+flexible laisse chaque bloc pousser le suivant : la bande tombe où le pied la
+laisse, quelle que soit la longueur des textes d'une boutique qu'on ne
+connaît pas encore. C'est le même raisonnement que « une liste a deux vues,
+jamais deux vérités » — une mise en page qui suppose la longueur du contenu
+ment dès la boutique suivante.
+
+**Le verso reprend la bande en bas**, avec le site et le pseudo : les deux
+faces se reconnaissent alors comme une même carte.
+
+Vérifié au banc, les trois modèles : **85,0 × 55,0 mm**, deux pages chacun,
+aucun bloc ne dépasse, contraste le plus faible **5,05:1**.
+
+**Ce que Gemini a apporté, et ce qu'il fallait lui refuser.** Interrogé le
+2026-12-05 sur l'adaptation de cette grille (sans lui donner téléphone ni
+e-mail — la structure suffit). Retenu : un seul axe de lecture plutôt que
+trois alignements concurrents, le monogramme sans caisson, la zone de
+silence du QR — qui confirmait de l'extérieur les quatre modules déjà posés.
+Écarté : remplacer la bande noire par un filet fin, et teinter le verso en
+ivoire. Le premier défaisait la maquette demandée — et c'est déjà le modèle
+« Filet » ; le second pose un aplat sous un QR, là où le contraste du code
+est ce qui le rend lisible.
 
 ### Aucune identité de boutique en dur
 
